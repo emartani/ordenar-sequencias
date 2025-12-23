@@ -10,50 +10,58 @@
       font-family: 'Luckiest Guy', cursive;
       text-transform: uppercase;
       text-align: center;
-      background: linear-gradient(135deg, #9c27b0, #e91e63); /* Roxo → Rosa */
+      background: linear-gradient(135deg, #9c27b0, #e91e63);
       overflow-x: hidden;
+      margin: 0;
     }
-    h1 { color: #fff; text-shadow: 3px 3px #000; }
+    h1 { color: #fff; text-shadow: 3px 3px #000; margin: 16px 0; }
     .instruction {
-      font-size: 2.5em;
-      margin: 20px;
+      font-size: 2em;
+      margin: 10px 20px 0;
       color: #ffeb3b;
       text-shadow: 3px 3px #000;
       animation: pulse 1s infinite;
     }
     @keyframes pulse {
       0% { transform: scale(1); color: #ffeb3b; }
-      50% { transform: scale(1.1); color: #fff176; }
+      50% { transform: scale(1.08); color: #fff176; }
       100% { transform: scale(1); color: #ffeb3b; }
     }
-    .container { display: flex; justify-content: center; flex-wrap: wrap; margin: 20px; }
+    .score {
+      font-size: 1.3em;
+      color: #fff;
+      text-shadow: 2px 2px #000;
+      margin: 6px 0 12px;
+    }
+    .container { display: flex; justify-content: center; flex-wrap: wrap; margin: 10px 20px; }
     .number {
       background: #ff5722;
       color: #fff;
-      margin: 10px;
-      padding: 20px;
-      border-radius: 10px;
+      margin: 8px;
+      padding: 18px 22px;
+      border-radius: 12px;
       font-size: 2em;
       cursor: grab;
       box-shadow: 3px 3px #000;
+      user-select: none;
     }
     .dropzone {
       border: 3px dashed #000;
-      min-height: 100px;
-      width: 80%;
-      margin: 20px auto;
-      padding: 10px;
+      min-height: 110px;
+      width: 86%;
+      margin: 12px auto 8px;
+      padding: 12px;
       border-radius: 15px;
       background: #fff;
       display: flex;
       justify-content: center;
       flex-wrap: wrap;
     }
-    .feedback { font-size: 1.5em; margin-top: 20px; color: #fff; text-shadow: 2px 2px #000; }
+    .feedback { font-size: 1.4em; margin-top: 12px; color: #fff; text-shadow: 2px 2px #000; min-height: 34px; }
     button {
-      font-size: 1.2em;
+      font-size: 1.1em;
       margin: 10px;
-      padding: 10px 20px;
+      padding: 10px 22px;
       border: none;
       border-radius: 10px;
       background: #673ab7;
@@ -63,12 +71,10 @@
     }
     button:hover { background: #9575cd; }
 
-    /* Fogos de artifício */
     .firework {
       position: fixed;
       width: 5px;
       height: 5px;
-      background: red;
       border-radius: 50%;
       animation: explode 1s ease-out forwards;
     }
@@ -76,11 +82,35 @@
       from { transform: scale(1); opacity: 1; }
       to { transform: scale(20); opacity: 0; }
     }
+
+    /* Ajustes específicos para telas pequenas */
+    @media (max-width: 600px) {
+    h1 { font-size: 1.6em; }
+    .instruction { font-size: 1.3em; }
+    .score { font-size: 1em; }
+    .number { font-size: 1.3em; padding: 10px 14px; margin: 5px; }
+    .dropzone { min-height: 70px; width: 95%; padding: 6px; }
+    .feedback { font-size: 1em; }
+    button { font-size: 1em; padding: 8px 14px; }
+    }
+
   </style>
 </head>
+
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-3XM6PN9GGS"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-3XM6PN9GGS');
+</script>
+
 <body>
   <h1>Ordene os Números</h1>
   <div id="instruction" class="instruction"></div>
+  <div class="score">Fase: <span id="level">1</span> | Pontos: <span id="points">0</span></div>
 
   <div class="container" id="numbers"></div>
   <div class="dropzone" id="dropzone"></div>
@@ -88,31 +118,36 @@
   <button onclick="restartGame()">🔄 Reiniciar</button>
 
   <script>
-    let numbers, sorted, orderType;
+    let numbers = [];
+    let sorted = [];
+    let orderType = "crescente";
+    let level = 1;
+    let points = 0;
+
+    const container = document.getElementById("numbers");
+    const dropzone = document.getElementById("dropzone");
+    const feedback = document.getElementById("feedback");
+    const instructionEl = document.getElementById("instruction");
+    const levelEl = document.getElementById("level");
+    const pointsEl = document.getElementById("points");
 
     function playSound(type) {
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const oscillator = ctx.createOscillator();
-      const gainNode = ctx.createGain();
-      oscillator.connect(gainNode);
-      gainNode.connect(ctx.destination);
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
 
       if (type === "correct") {
-        oscillator.type = "triangle";
-        oscillator.frequency.value = 600;
-        gainNode.gain.value = 0.2;
+        osc.type = "triangle"; osc.frequency.value = 650; gain.gain.value = 0.2;
       } else if (type === "wrong") {
-        oscillator.type = "sawtooth";
-        oscillator.frequency.value = 150;
-        gainNode.gain.value = 0.3;
+        osc.type = "sawtooth"; osc.frequency.value = 170; gain.gain.value = 0.25;
       } else if (type === "win") {
-        oscillator.type = "square";
-        oscillator.frequency.value = 800;
-        gainNode.gain.value = 0.3;
+        osc.type = "square"; osc.frequency.value = 800; gain.gain.value = 0.3;
       }
 
-      oscillator.start();
-      oscillator.stop(ctx.currentTime + 0.4);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.35);
     }
 
     function createFirework(x, y) {
@@ -129,76 +164,109 @@
       for (let i = 0; i < 15; i++) {
         setTimeout(() => {
           const x = Math.random() * window.innerWidth;
-          const y = Math.random() * window.innerHeight/2;
+          const y = Math.random() * (window.innerHeight / 2);
           createFirework(x, y);
-        }, i * 200);
+        }, i * 180);
       }
     }
 
-    function initGame() {
-      // ✅ gera números aleatórios entre 0 e 99
-      numbers = Array.from({length: 5}, () => Math.floor(Math.random() * 100));
+    function uniqueRandomArray(count, maxExclusive) {
+      const set = new Set();
+      while (set.size < count) {
+        set.add(Math.floor(Math.random() * maxExclusive));
+      }
+      return Array.from(set);
+    }
 
-      // ✅ escolhe aleatoriamente ordem crescente ou decrescente
+    function setupPhase() {
+      // quantidade por fase
+      const count = level === 1 ? 5 : (level === 2 ? 7 : 10);
+
+      // gerar números únicos e ordem solicitada
+      numbers = uniqueRandomArray(count, 100);
       orderType = Math.random() < 0.5 ? "crescente" : "decrescente";
-      document.getElementById("instruction").textContent = "ORDENE EM ORDEM " + orderType.toUpperCase();
+      instructionEl.textContent = "ORDENE EM ORDEM " + orderType.toUpperCase();
 
-      sorted = [...numbers].sort((a,b) => a-b);
+      // definir sequência alvo
+      sorted = [...numbers].sort((a, b) => a - b);
       if (orderType === "decrescente") sorted.reverse();
 
-      const container = document.getElementById("numbers");
-      const dropzone = document.getElementById("dropzone");
-      const feedback = document.getElementById("feedback");
+      // reset UI
       container.innerHTML = "";
       dropzone.innerHTML = "";
       feedback.textContent = "";
 
+      // criar peças arrastáveis
       numbers.forEach(num => {
         const div = document.createElement("div");
         div.textContent = num;
         div.className = "number";
         div.draggable = true;
         div.addEventListener("dragstart", e => {
-          e.dataTransfer.setData("text", num);
+          e.dataTransfer.setData("text/plain", String(num));
         });
         container.appendChild(div);
       });
 
-      dropzone.addEventListener("dragover", e => e.preventDefault());
-      dropzone.addEventListener("drop", e => {
-        e.preventDefault();
-        const num = parseInt(e.dataTransfer.getData("text"));
-        const placed = Array.from(dropzone.children).map(div => parseInt(div.textContent));
-        const expectedNext = sorted[placed.length];
+      // garantir estado visível
+      levelEl.textContent = level;
+      pointsEl.textContent = points;
+    }
 
-        if (num === expectedNext) {
-          const div = document.createElement("div");
-          div.textContent = num;
-          div.className = "number";
-          dropzone.appendChild(div);
+    // registrar handlers uma vez
+    dropzone.addEventListener("dragover", e => e.preventDefault());
+    dropzone.addEventListener("drop", e => {
+      e.preventDefault();
+      const data = e.dataTransfer.getData("text/plain");
+      const num = parseInt(data, 10);
+      if (Number.isNaN(num)) return;
 
-          const topDiv = Array.from(container.children).find(d => parseInt(d.textContent) === num);
-          if (topDiv) container.removeChild(topDiv);
+      const placed = Array.from(dropzone.children).map(div => parseInt(div.textContent, 10));
+      const expectedNext = sorted[placed.length];
 
-          playSound("correct");
-          feedback.textContent = "🎉 Correto!";
-          if (dropzone.children.length === sorted.length) {
-            feedback.textContent = "🏆 Parabéns! Você completou a sequência!";
+      if (num === expectedNext) {
+        // adicionar na área de ordenação
+        const div = document.createElement("div");
+        div.textContent = num;
+        div.className = "number";
+        dropzone.appendChild(div);
+
+        // remover exatamente um item correspondente do topo
+        const topDiv = Array.from(container.children).find(d => parseInt(d.textContent, 10) === num);
+        if (topDiv) topDiv.remove();
+
+        playSound("correct");
+        points += 10;
+        pointsEl.textContent = points;
+        feedback.textContent = "🎉 Correto!";
+
+        // fase concluída
+        if (dropzone.children.length === sorted.length) {
+          if (level < 3) {
+            feedback.textContent = "✅ Fase concluída! Avançando para a próxima...";
+            level += 1;
+            levelEl.textContent = level;
+            setTimeout(setupPhase, 1800);
+          } else {
+            feedback.textContent = "🏆 Parabéns! Você completou todas as fases!";
             playSound("win");
             launchFireworks();
           }
-        } else {
-          playSound("wrong");
-          feedback.textContent = "❌ Ops! Esse número não é o próximo da ordem!";
         }
-      });
-    }
+      } else {
+        playSound("wrong");
+        feedback.textContent = "❌ Ops! Esse número não é o próximo da ordem!";
+      }
+    });
 
     function restartGame() {
-      initGame();
+      level = 1;
+      points = 0;
+      setupPhase();
     }
 
-    initGame();
+    // iniciar
+    setupPhase();
   </script>
 </body>
 </html>
